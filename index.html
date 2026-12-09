@@ -64,7 +64,6 @@
   </style>
 </head>
 <body>
-
 <header>
   <h1>Sovereign Vault</h1>
   <span id="vault-count">0 Entries</span>
@@ -77,7 +76,6 @@
 </nav>
 
 <main>
-  <!-- CAPTURE TAB -->
   <section id="tab-capture" class="tab-panel active">
     <div class="card">
       <label for="album-tag">Album / Topic Tag</label>
@@ -103,7 +101,6 @@
     </div>
   </section>
 
-  <!-- VAULT TAB -->
   <section id="tab-vault" class="tab-panel">
     <div class="card" style="padding: 12px;">
       <button class="btn btn-secondary" onclick="syncWithHuggingFace()" style="margin-bottom: 10px;">Two-Way Sync with Private HF Dataset</button>
@@ -115,7 +112,6 @@
     <div id="vault-list"></div>
   </section>
 
-  <!-- SYNC & BACKUP TAB -->
   <section id="tab-sync" class="tab-panel">
     <div class="card">
       <h3 style="font-size: 1rem; margin-bottom: 8px;">Direct Free Sync (Zero Paid Servers)</h3>
@@ -132,7 +128,7 @@
       <label for="discord-webhook">Discord Channel Webhook URL</label>
       <input type="password" id="discord-webhook" placeholder="https://discord.com/api/webhooks/..." />
 
-      <button class="btn" onclick="saveSyncSettings()">Save Direct Connections</button>
+      <button class="btn" id="save-conn-btn" onclick="saveSyncSettings()">Save Direct Connections</button>
     </div>
 
     <div class="card">
@@ -145,7 +141,6 @@
     </div>
   </section>
 </main>
-
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(console.error);
@@ -156,10 +151,18 @@
   document.getElementById('discord-webhook').value = localStorage.getItem('discord_webhook') || '';
 
   function saveSyncSettings() {
-    localStorage.setItem('hf_repo', document.getElementById('hf-repo').value.trim());
-    localStorage.setItem('hf_token', document.getElementById('hf_token').value.trim());
-    localStorage.setItem('discord_webhook', document.getElementById('discord-webhook').value.trim());
-    alert('Connection settings saved locally on this device.');
+    const repo = document.getElementById('hf-repo').value.trim();
+    const token = document.getElementById('hf-token').value.trim();
+    const webhook = document.getElementById('discord-webhook').value.trim();
+    localStorage.setItem('hf_repo', repo);
+    localStorage.setItem('hf_token', token);
+    localStorage.setItem('discord_webhook', webhook);
+    const btn = document.getElementById('save-conn-btn');
+    if (btn) {
+      btn.textContent = '✅ Connections Saved!';
+      setTimeout(() => { btn.textContent = 'Save Direct Connections'; }, 2500);
+    }
+    alert('✅ Connections Saved! Repo: ' + repo);
   }
 
   let db;
@@ -209,7 +212,7 @@
   }
 
   async function postToDiscord(entry) {
-    const webhookUrl = localStorage.getItem('discord_webhook');
+    const webhookUrl = (localStorage.getItem('discord_webhook') || document.getElementById('discord-webhook').value || '').trim();
     if (!webhookUrl) return;
     const preview = entry.content.length > 1500 ? entry.content.slice(0, 1500) + '...' : entry.content;
     try {
@@ -231,12 +234,14 @@
   }
 
   async function syncWithHuggingFace(silent = false) {
-    const repo = localStorage.getItem('hf_repo');
-    const token = localStorage.getItem('hf_token');
+    const repo = (localStorage.getItem('hf_repo') || document.getElementById('hf-repo').value || '').trim();
+    const token = (localStorage.getItem('hf_token') || document.getElementById('hf-token').value || '').trim();
     if (!repo || !token) {
       if (!silent) alert('Enter your Hugging Face Dataset Repo and Write Token in Sync & Backup first.');
       return;
     }
+    localStorage.setItem('hf_repo', repo);
+    localStorage.setItem('hf_token', token);
 
     try {
       let remoteEntries = [];
@@ -291,13 +296,12 @@
       });
 
       if (!pushRes.ok) throw new Error('Could not write to Hugging Face dataset—check that your token has Write permission.');
-      if (!silent) alert(`Sync complete! Pulled ${pulledCount} new items and backed up ${merged.length} total entries to Hugging Face.`);
+      if (!silent) alert(`✅ Sync complete! Pulled ${pulledCount} new items and backed up ${merged.length} total entries to Hugging Face.`);
     } catch (err) {
       if (!silent) alert(err.message);
       console.warn('HF Sync note:', err);
     }
   }
-
   async function handleImageBatch(event) {
     const files = Array.from(event.target.files);
     if (!files.length) return;
@@ -408,7 +412,9 @@
     const entries = await getAllEntries();
     const item = entries.find(e => e.id === id);
     if (!item) return;
-    if (!localStorage.getItem('discord_webhook')) return alert('Add your Discord Webhook URL in Sync & Backup first.');
+    if (!localStorage.getItem('discord_webhook') && !document.getElementById('discord-webhook').value.trim()) {
+      return alert('Add your Discord Webhook URL in Sync & Backup first.');
+    }
     await postToDiscord(item);
     alert('Posted to Discord channel!');
   }
